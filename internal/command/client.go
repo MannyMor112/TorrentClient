@@ -1,0 +1,66 @@
+package command
+
+import (
+	"strconv"
+	"time"
+
+	"github.com/MannyMor112/TorrentClient/rainrpc"
+	"github.com/MannyMor112/TorrentClient/torrent"
+	"github.com/urfave/cli"
+)
+
+// clt is the RPC client used by all client subcommands. It is initialized in
+// handleBeforeClient before any subcommand action runs.
+var clt *rainrpc.Client
+
+func ClientCommand() cli.Command {
+	return cli.Command{
+		Name:  "client",
+		Usage: "send rpc request to server",
+		Flags: []cli.Flag{
+			cli.StringFlag{
+				Name:  "url",
+				Usage: "URL of RPC server",
+				Value: "http://127.0.0.1:" + strconv.Itoa(torrent.DefaultConfig.RPCPort),
+			},
+			cli.DurationFlag{
+				Name:  "timeout",
+				Usage: "request timeout",
+				Value: 10 * time.Second,
+			},
+		},
+		Before: handleBeforeClient,
+		Subcommands: []cli.Command{
+			clientVersionCommand(),
+			clientListCommand(),
+			clientAddCommand(),
+			clientRemoveCommand(),
+			clientCleanDatabaseCommand(),
+			clientStatsCommand(),
+			clientSessionStatsCommand(),
+			clientTrackersCommand(),
+			clientWebseedsCommand(),
+			clientFilesCommand(),
+			clientFileStatsCommand(),
+			clientPeersCommand(),
+			clientAddPeerCommand(),
+			clientAddTrackerCommand(),
+			clientAnnounceCommand(),
+			clientVerifyCommand(),
+			clientStartCommand(),
+			clientStopCommand(),
+			clientStartAllCommand(),
+			clientStopAllCommand(),
+			clientMoveCommand(),
+			clientSaveTorrentCommand(),
+			clientMagnetCommand(),
+			clientConsoleCommand(),
+		},
+	}
+}
+
+func handleBeforeClient(c *cli.Context) error {
+	clt = rainrpc.NewClient(c.String("url"))
+	clt.SetTimeout(c.Duration("timeout"))
+	return nil
+}
