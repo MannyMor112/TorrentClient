@@ -4,4 +4,4 @@ web/node_modules/
 *.db
 *.prof
 .DS_Store
-data/
+/data/

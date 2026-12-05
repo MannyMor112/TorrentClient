@@ -173,14 +173,16 @@ jobs:
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.build-binaries.outputs.tag }}
         run: |
+          set -euo pipefail
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "Stratum $TAG" --notes-file release-notes.md --latest
-            gh release upload "$TAG" release-assets/* --clobber
+            OUT=$(gh release edit "$TAG" --title "Stratum $TAG" --notes-file release-notes.md --latest 2>&1) || { echo "::error::$OUT"; exit 1; }
+            OUT=$(gh release upload "$TAG" release-assets/* --clobber 2>&1) || { echo "::error::$OUT"; exit 1; }
           else
-            gh release create "$TAG" release-assets/* \
+            OUT=$(gh release create "$TAG" release-assets/* \
               --title "Stratum $TAG" \
               --notes-file release-notes.md \
-              --latest
+              --latest 2>&1) || { echo "::error::$OUT"; exit 1; }
           fi
