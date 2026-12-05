@@ -19,12 +19,17 @@ func main() {
 	app := cli.NewApp()
 	app.Name = "stratum"
 	app.Version = torrent.Version
-	app.Usage = "Stratum — optimized BitTorrent daemon and Web UI (derived from Rain)"
+	app.Usage = "Stratum — fast BitTorrent client and Web UI (run with no arguments to launch)"
 	app.EnableBashCompletion = true
+	app.Action = command.RunDefault
 	app.Flags = []cli.Flag{
 		cli.BoolFlag{
 			Name:  "debug,d",
 			Usage: "enable debug log",
+		},
+		cli.BoolFlag{
+			Name:  "no-browser",
+			Usage: "do not open the web ui in a browser on startup",
 		},
 		cli.StringFlag{
 			Name:   "cpuprofile",

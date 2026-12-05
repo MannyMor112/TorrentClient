@@ -214,8 +214,8 @@ type Config struct {
 // DefaultConfig for Session. Do not pass zero value Config to NewSession. Copy this struct and modify instead.
 var DefaultConfig = Config{
 	// Session
-	Database:                               "$HOME/rain/session.db",
-	DataDir:                                "$HOME/rain/data",
+	Database:                               DefaultDatabasePath(),
+	DataDir:                                DefaultDataDir(),
 	DataDirIncludesTorrentID:               true,
 	Host:                                   "0.0.0.0",
 	PortBegin:                              20000,

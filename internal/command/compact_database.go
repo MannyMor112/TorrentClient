@@ -16,7 +16,7 @@ func CompactDatabaseCommand() cli.Command {
 			cli.StringFlag{
 				Name:  "config,c",
 				Usage: "read config from `FILE`",
-				Value: "$HOME/rain/config.yaml",
+				Value: torrent.DefaultConfigPath(),
 			},
 		},
 	}
@@ -46,7 +46,7 @@ func handleCompactDatabase(c *cli.Context) error {
 	if err != nil {
 		return err
 	}
-	dbPath := os.ExpandEnv(cfg.Database)
+	dbPath := torrent.ExpandPath(cfg.Database)
 	err = os.Rename(dbPath, dbPath+".bak")
 	if err != nil {
 		return err

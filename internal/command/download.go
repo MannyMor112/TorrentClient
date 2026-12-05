@@ -23,7 +23,7 @@ func DownloadCommand() cli.Command {
 			cli.StringFlag{
 				Name:  "config,c",
 				Usage: "read config from `FILE`",
-				Value: "$HOME/rain/config.yaml",
+				Value: torrent.DefaultConfigPath(),
 			},
 			cli.StringFlag{
 				Name:     "torrent,t",

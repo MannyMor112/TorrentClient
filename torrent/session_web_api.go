@@ -309,6 +309,7 @@ func (a *webAPI) registerRoutes(mux *http.ServeMux, bridge http.Handler) {
 func (a *webAPI) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
+		"app":     "stratum",
 		"version": Version,
 		"os":      runtime.GOOS,
 		"arch":    runtime.GOARCH,

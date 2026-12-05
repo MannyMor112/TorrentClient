@@ -101,8 +101,8 @@ func NewSession(cfg Config) (*Session, error) {
 		logger.SetDebug()
 	}
 
-	cfg.Database = os.ExpandEnv(cfg.Database)
-	cfg.DataDir = os.ExpandEnv(cfg.DataDir)
+	cfg.Database = ExpandPath(cfg.Database)
+	cfg.DataDir = ExpandPath(cfg.DataDir)
 	err := os.MkdirAll(filepath.Dir(cfg.Database), os.ModeDir|cfg.FilePermissions)
 	if err != nil {
 		return nil, err

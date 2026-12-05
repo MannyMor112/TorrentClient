@@ -1,6 +1,43 @@
 # Stratum
 
-**Stratum** is a fast, single-binary BitTorrent daemon and minimalist Web UI forked and optimized from [`cenkalti/rain`](https://github.com/cenkalti/rain) (MIT). It embeds the React/TypeScript Web UI directly into a static pure-Go (`CGO_ENABLED=0`) executable that runs natively across **x86-64 (`amd64`), x86 (`386`), and ARM64 (`arm64`)** on Linux, macOS, and Windows.
+A fast, minimalist BitTorrent client with a clean browser UI — zero coding required to install or run.
+
+---
+
+## Download & Install
+
+> **Where to download on GitHub:** Click a direct download link below, or click **[Releases](https://github.com/MannyMor112/TorrentClient/releases/latest)** in the right sidebar of this GitHub page.
+
+### Direct Downloads (Latest Release)
+
+| Platform | Download | Notes |
+| --- | --- | --- |
+| **Windows 10 / 11 (64-bit — Recommended)** | [**Download Stratum Installer (`Stratum-Windows-x64-Setup.exe`)**](https://github.com/MannyMor112/TorrentClient/releases/latest/download/Stratum-Windows-x64-Setup.exe) | Installs Start Menu & Desktop shortcuts. No admin password needed. |
+| **Windows 10 / 11 (64-bit — Portable)** | [**Download Portable (`Stratum-Windows-x64.exe`)**](https://github.com/MannyMor112/TorrentClient/releases/latest/download/Stratum-Windows-x64.exe) | Single file — double-click to run with no installation. |
+| **Windows (32-bit x86 — Portable)** | [**Download Portable 32-bit (`Stratum-Windows-x86.exe`)**](https://github.com/MannyMor112/TorrentClient/releases/latest/download/Stratum-Windows-x86.exe) | For older 32-bit Windows PCs. |
+| **macOS (Apple Silicon M1–M4)** | [**Download for Mac (`Stratum-macOS-AppleSilicon.zip`)**](https://github.com/MannyMor112/TorrentClient/releases/latest/download/Stratum-macOS-AppleSilicon.zip) | Unzip and double-click `Start Stratum.command`. |
+| **macOS (Intel)** | [**Download for Mac (`Stratum-macOS-Intel.zip`)**](https://github.com/MannyMor112/TorrentClient/releases/latest/download/Stratum-macOS-Intel.zip) | Unzip and double-click `Start Stratum.command`. |
+| **Linux (x86-64 / 32-bit / ARM64)** | [**`Linux-x64`**](https://github.com/MannyMor112/TorrentClient/releases/latest/download/Stratum-Linux-x64.tar.gz) · [**`Linux-x86`**](https://github.com/MannyMor112/TorrentClient/releases/latest/download/Stratum-Linux-x86.tar.gz) · [**`Linux-arm64`**](https://github.com/MannyMor112/TorrentClient/releases/latest/download/Stratum-Linux-arm64.tar.gz) | Extract archive and run `./stratum`. |
+
+**[Browse all release files and checksums →](https://github.com/MannyMor112/TorrentClient/releases/latest)**
+
+---
+
+### How to Install & Run on Windows (3 Steps)
+
+1. Click [**Download Stratum Installer (`Stratum-Windows-x64-Setup.exe`)**](https://github.com/MannyMor112/TorrentClient/releases/latest/download/Stratum-Windows-x64-Setup.exe).
+2. Double-click the downloaded file and click **Next → Install → Finish**.
+   - **No administrator password required** — installs cleanly for your user account and adds Desktop & Start Menu shortcuts.
+   - *First-time Windows security prompt:* Because Stratum is open-source and unsigned, Windows SmartScreen may show **"Windows protected your PC"**. Click **More info → Run anyway**. If **Windows Defender Firewall** asks about network access, click **Allow access** so torrent peers can connect.
+3. **Your browser opens to Stratum (`http://127.0.0.1:7246`) automatically.** Drag and drop any `.torrent` file anywhere on the page or click **Add Torrent** to paste a magnet link.
+
+### How It Works Day-to-Day
+
+- **Where downloads are saved:** Automatically saved in **`Downloads\Stratum`** on Windows (`~/Downloads/Stratum` on macOS and Linux).
+- **Reopening the page:** Double-clicking the Stratum shortcut while Stratum is already running simply reopens the Web UI in your browser — it does not start a duplicate copy.
+- **Stopping Stratum:** Keep the small Stratum window open while downloading or seeding; close that window (or press `Ctrl+C`) whenever you want to stop.
+
+---
 
 ## Highlights
 
@@ -21,16 +58,14 @@
   - Compiled frontend assets live in `internal/webui/dist/` via `go:embed`, so `go build` works with Go alone (no Node.js required unless editing `web/`).
   - Preserves `POST /` JSON-RPC 2.0 (`rainrpc`) and all `rain` CLI subcommands (`server`, `client`, `download`, `torrent`).
 
-## Quickstart
+## For Developers: Building from Source
 
-### Build & Run (Go 1.26+ required)
+Requires **Go 1.26+** (`CGO_ENABLED=0`; Node.js is only needed if you modify `web/`).
 
 ```bash
 make build
-./bin/stratum server --host 127.0.0.1 --port 7246 --data-dir ./data --db ./session.db
+./bin/stratum
 ```
-
-Then open `http://127.0.0.1:7246` in your browser.
 
 To rebuild the frontend UI before building the Go binary (requires Node.js 20+):
 
@@ -38,28 +73,32 @@ To rebuild the frontend UI before building the Go binary (requires Node.js 20+):
 make ui && make build
 ```
 
-## Cross-Compiling for x86 & Other Platforms
-
-All targets build with `CGO_ENABLED=0` and zero native/C dependencies:
+Cross-compile targets (pure Go `CGO_ENABLED=0`):
 
 ```bash
-make build-linux-amd64    # Linux x86-64 -> ./bin/stratum-linux-amd64
-make build-linux-386      # Linux x86 32-bit -> ./bin/stratum-linux-386
-make build-windows-amd64  # Windows x86-64 -> ./bin/stratum-windows-amd64.exe
-make build-darwin-amd64   # macOS x86-64 -> ./bin/stratum-darwin-amd64
-make build-linux-arm64    # Linux ARM64 -> ./bin/stratum-linux-arm64
-make build-all            # Build all platforms
+make build-linux-amd64     # Linux x86-64 -> ./bin/stratum-linux-amd64
+make build-linux-386       # Linux x86 32-bit -> ./bin/stratum-linux-386
+make build-linux-arm64     # Linux ARM64 -> ./bin/stratum-linux-arm64
+make build-windows-amd64   # Windows x86-64 -> ./bin/stratum-windows-amd64.exe
+make build-windows-386     # Windows x86 32-bit -> ./bin/stratum-windows-386.exe
+make build-darwin-amd64    # macOS Intel -> ./bin/stratum-darwin-amd64
+make build-darwin-arm64    # macOS Apple Silicon -> ./bin/stratum-darwin-arm64
+make build-all             # Build all platforms
 ```
 
-## CLI Server Flags
+## CLI & Server Flags
+
+Running `stratum` with no subcommand starts the daemon with default OS directories, opens the Web UI in your default browser, and reuses an already-running local instance.
 
 ```
+stratum [--no-browser]
 stratum server [flags]
-  --config FILE, -c FILE   read YAML config from FILE (default: "$HOME/rain/config.yaml")
+  --config FILE, -c FILE   read YAML config from FILE (OS default Stratum config path)
   --host HOST              override Web UI & RPC listen host
   --port PORT, -p PORT     override Web UI & RPC listen port
   --data-dir DIR           override download storage directory
   --db FILE                override BoltDB session state file
+  --open                   open the Web UI in your default browser
 ```
 
 ## REST & SSE API

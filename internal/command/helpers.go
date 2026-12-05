@@ -17,7 +17,7 @@ import (
 	"gopkg.in/yaml.v2"
 )
 
-var log = logger.New("rain")
+var log = logger.New("stratum")
 
 // printJSON writes v to stdout as colorized, compact JSON followed by a
 // newline. Used by the commands that dump RPC responses or torrent contents.
@@ -32,18 +32,25 @@ func printJSON(v any) error {
 }
 
 func prepareConfig(c *cli.Context) (torrent.Config, error) {
-	cfg := torrent.DefaultConfig
+	return prepareConfigWithBase(c, torrent.DefaultConfig)
+}
+
+func prepareConfigWithBase(c *cli.Context, base torrent.Config) (torrent.Config, error) {
+	cfg := base
 
 	configPath := c.String("config")
+	if configPath == "" {
+		configPath = torrent.DefaultConfigPath()
+	}
 	if configPath != "" {
-		cp := os.ExpandEnv(configPath)
+		cp := torrent.ExpandPath(configPath)
 		b, err := os.ReadFile(cp)
 		switch {
 		case os.IsNotExist(err):
 			if c.IsSet("config") {
 				return cfg, err
 			}
-			log.Noticef("config file not found at %q, using default config", cp)
+			log.Debugf("config file not found at %q, using default config", cp)
 		case err != nil:
 			return cfg, err
 		default:

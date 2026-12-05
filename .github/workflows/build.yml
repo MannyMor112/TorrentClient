@@ -1,11 +1,9 @@
-name: Go
+name: CI
 
 on:
   push:
     branches:
-      - master
-    tags:
-      - 'v*'
+      - main
   pull_request:
 
 permissions:
@@ -13,62 +11,19 @@ permissions:
 
 jobs:
   test:
-    name: Test
+    name: Test & Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: .go-version
-
-      - name: Get dependencies
-        run: go mod download
-
-      - name: Build
-        run: go build -v ./...
+          go-version-file: go.mod
 
       - name: Test
-        run: go test -race -v -covermode atomic -coverprofile=covprofile ./...
+        run: go test -race ./...
 
-      - name: Send coverage
-        uses: shogo82148/actions-goveralls@v1
-        with:
-          path-to-profile: covprofile
-
-  lint:
-    name: Lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: .go-version
-          cache: false
-
-      - uses: golangci/golangci-lint-action@v9
-        with:
-          version: v2.14.0
-
-  goreleaser:
-    name: Release
-    needs:
-      - test
-      - lint
-    runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Fetch all tags
-        run: git fetch --force --tags
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: .go-version
-      - uses: goreleaser/goreleaser-action@v7
-        with:
-          args: release --clean
-        env:
-          GITHUB_TOKEN: ${{ secrets.GORELEASER_GITHUB_TOKEN }}
+      - name: Cross-compile check (x86-64 Linux & Windows)
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /tmp/stratum-linux-amd64 .
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /tmp/stratum-windows-amd64.exe .

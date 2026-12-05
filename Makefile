@@ -1,4 +1,4 @@
-.PHONY: ui build build-linux-amd64 build-linux-386 build-windows-amd64 build-darwin-amd64 build-linux-arm64 build-all test bench clean
+.PHONY: ui build build-linux-amd64 build-linux-386 build-windows-amd64 build-windows-386 build-darwin-amd64 build-darwin-arm64 build-linux-arm64 build-all test bench clean
 
 BINARY := stratum
 
@@ -17,13 +17,19 @@ build-linux-386:
 build-windows-amd64:
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ./bin/$(BINARY)-windows-amd64.exe .
 
+build-windows-386:
+	CGO_ENABLED=0 GOOS=windows GOARCH=386 go build -trimpath -ldflags="-s -w" -o ./bin/$(BINARY)-windows-386.exe .
+
 build-darwin-amd64:
 	CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ./bin/$(BINARY)-darwin-amd64 .
+
+build-darwin-arm64:
+	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ./bin/$(BINARY)-darwin-arm64 .
 
 build-linux-arm64:
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ./bin/$(BINARY)-linux-arm64 .
 
-build-all: build-linux-amd64 build-linux-386 build-windows-amd64 build-darwin-amd64 build-linux-arm64
+build-all: build-linux-amd64 build-linux-386 build-windows-amd64 build-windows-386 build-darwin-amd64 build-darwin-arm64 build-linux-arm64
 
 test:
 	go test -race ./...
