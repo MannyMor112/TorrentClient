@@ -31,6 +31,10 @@ func main() {
 			Name:  "no-browser",
 			Usage: "do not open the web ui in a browser on startup",
 		},
+		cli.BoolFlag{
+			Name:  "keep-open",
+			Usage: "keep stratum running in the background after closing the browser tab",
+		},
 		cli.StringFlag{
 			Name:   "cpuprofile",
 			Hidden: true,

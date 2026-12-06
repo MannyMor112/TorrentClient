@@ -33,9 +33,10 @@ A fast, minimalist BitTorrent client with a clean browser UI — zero coding req
 
 ### How It Works Day-to-Day
 
+- **Runs quietly (no terminal window):** Stratum runs silently in the background with no terminal window cluttering your screen.
+- **Keep the tab open to transfer:** **Closing the Stratum browser tab automatically stops Stratum** a few seconds later (refreshing the page or closing one of multiple open Stratum tabs will not stop it).
 - **Where downloads are saved:** Automatically saved in **`Downloads\Stratum`** on Windows (`~/Downloads/Stratum` on macOS and Linux).
 - **Reopening the page:** Double-clicking the Stratum shortcut while Stratum is already running simply reopens the Web UI in your browser — it does not start a duplicate copy.
-- **Stopping Stratum:** Keep the small Stratum window open while downloading or seeding; close that window (or press `Ctrl+C`) whenever you want to stop.
 
 ---
 
@@ -91,7 +92,7 @@ make build-all             # Build all platforms
 Running `stratum` with no subcommand starts the daemon with default OS directories, opens the Web UI in your default browser, and reuses an already-running local instance.
 
 ```
-stratum [--no-browser]
+stratum [--no-browser] [--keep-open]
 stratum server [flags]
   --config FILE, -c FILE   read YAML config from FILE (OS default Stratum config path)
   --host HOST              override Web UI & RPC listen host
@@ -100,6 +101,10 @@ stratum server [flags]
   --db FILE                override BoltDB session state file
   --open                   open the Web UI in your default browser
 ```
+
+Global flags:
+- `--no-browser` — do not open the Web UI in a browser on startup
+- `--keep-open` — keep Stratum running in the background after closing the browser tab
 
 ## REST & SSE API
 

@@ -18,16 +18,21 @@ func TestBrowserHost(t *testing.T) {
 }
 
 func TestIsStratumRunning(t *testing.T) {
+	var sawWake bool
 	stratumSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/health" {
 			http.NotFound(w, r)
 			return
+		}
+		if r.URL.Query().Get("wake") == "1" {
+			sawWake = true
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"ok":true,"app":"stratum","version":"1.0.0"}`))
 	}))
 	defer stratumSrv.Close()
 	assert.True(t, isStratumRunning(stratumSrv.URL))
+	assert.True(t, sawWake)
 
 	otherSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

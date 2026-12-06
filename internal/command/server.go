@@ -5,11 +5,14 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"syscall"
 	"time"
 
 	"github.com/MannyMor112/TorrentClient/torrent"
+	cenklog "github.com/cenkalti/log"
 	"github.com/urfave/cli"
 )
 
@@ -17,6 +20,7 @@ type serverOptions struct {
 	openBrowser  bool
 	interactive  bool
 	reuseRunning bool
+	autoClose    bool
 }
 
 func ServerCommand() cli.Command {
@@ -60,10 +64,12 @@ func RunDefault(c *cli.Context) error {
 	if c.NArg() > 0 {
 		return fmt.Errorf("unknown command %q (run '%s --help' for usage)", c.Args().First(), c.App.HelpName)
 	}
+	open := !c.GlobalBool("no-browser")
 	return runServer(c, serverOptions{
-		openBrowser:  !c.GlobalBool("no-browser"),
+		openBrowser:  open,
 		interactive:  true,
 		reuseRunning: true,
+		autoClose:    open && !c.GlobalBool("keep-open"),
 	})
 }
 
@@ -72,6 +78,7 @@ func handleServer(c *cli.Context) error {
 		openBrowser:  c.Bool("open") && !c.GlobalBool("no-browser"),
 		interactive:  false,
 		reuseRunning: false,
+		autoClose:    false,
 	})
 }
 
@@ -83,7 +90,7 @@ func runServer(c *cli.Context, opts serverOptions) error {
 	if err != nil {
 		if opts.interactive {
 			fmt.Fprintf(os.Stderr, "\nStratum could not load configuration: %v\n", err)
-			pauseBeforeExitOnWindows()
+			showStartupError("Stratum", fmt.Sprintf("Stratum could not load configuration:\n\n%v", err))
 		}
 		return err
 	}
@@ -116,10 +123,33 @@ func runServer(c *cli.Context, opts serverOptions) error {
 		return nil
 	}
 
+	if opts.interactive && runtime.GOOS == "windows" {
+		logDir := torrent.DefaultConfigDir()
+		if mkErr := os.MkdirAll(logDir, os.ModeDir|0o750); mkErr == nil {
+			logPath := filepath.Join(logDir, "stratum.log")
+			if logFile, openErr := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640); openErr == nil {
+				cfg.CustomLogHandler = cenklog.NewFileHandler(logFile)
+				defer logFile.Close()
+			}
+		}
+	}
+
+	var idleShutdownC chan struct{}
+	if opts.autoClose {
+		idleShutdownC = make(chan struct{}, 1)
+		cfg.WebIdleShutdownGrace = 4 * time.Second
+		cfg.OnWebIdleShutdown = func() {
+			select {
+			case idleShutdownC <- struct{}{}:
+			default:
+			}
+		}
+	}
+
 	if err := os.MkdirAll(cfg.DataDir, os.ModeDir|cfg.FilePermissions); err != nil {
 		if opts.interactive {
 			fmt.Fprintf(os.Stderr, "\nStratum could not prepare downloads folder %q: %v\n", cfg.DataDir, err)
-			pauseBeforeExitOnWindows()
+			showStartupError("Stratum", fmt.Sprintf("Stratum could not prepare downloads folder %q:\n\n%v", cfg.DataDir, err))
 		}
 		return err
 	}
@@ -128,7 +158,7 @@ func runServer(c *cli.Context, opts serverOptions) error {
 	if err != nil {
 		if opts.interactive {
 			fmt.Fprintf(os.Stderr, "\nStratum could not start: %v\n", err)
-			pauseBeforeExitOnWindows()
+			showStartupError("Stratum", fmt.Sprintf("Stratum could not start:\n\n%v", err))
 		}
 		return err
 	}
@@ -136,8 +166,12 @@ func runServer(c *cli.Context, opts serverOptions) error {
 	fmt.Printf("\nStratum v%s\n", torrent.Version)
 	fmt.Printf("  Web UI:    %s\n", uiURL)
 	fmt.Printf("  Downloads: %s\n", cfg.DataDir)
-	fmt.Println("\nKeep this window open while downloading or seeding.")
-	fmt.Println("Press Ctrl+C or close this window to stop Stratum.")
+	if opts.autoClose {
+		fmt.Println("\nStratum will close automatically a few seconds after you close the browser tab.")
+	} else {
+		fmt.Println("\nKeep this window open while downloading or seeding.")
+		fmt.Println("Press Ctrl+C or close this window to stop Stratum.")
+	}
 
 	if opts.openBrowser {
 		go func() {
@@ -150,8 +184,12 @@ func runServer(c *cli.Context, opts serverOptions) error {
 
 	ch := make(chan os.Signal, 1)
 	signal.Notify(ch, os.Interrupt, syscall.SIGTERM)
-	s := <-ch
-	log.Noticef("received %s, stopping server", s)
+	select {
+	case s := <-ch:
+		log.Noticef("received %s, stopping server", s)
+	case <-idleShutdownC:
+		log.Notice("browser tab closed, stopping server")
+	}
 
 	return ses.Close()
 }

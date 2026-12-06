@@ -40,11 +40,12 @@ jobs:
         run: |
           set -euo pipefail
           LDFLAGS="-s -w -X github.com/MannyMor112/TorrentClient/torrent.Version=${VERSION}"
+          WIN_LDFLAGS="${LDFLAGS} -H=windowsgui"
           mkdir -p dist
 
           # Windows executables
-          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="${LDFLAGS}" -o dist/Stratum-Windows-x64.exe .
-          CGO_ENABLED=0 GOOS=windows GOARCH=386   go build -trimpath -ldflags="${LDFLAGS}" -o dist/Stratum-Windows-x86.exe .
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="${WIN_LDFLAGS}" -o dist/Stratum-Windows-x64.exe .
+          CGO_ENABLED=0 GOOS=windows GOARCH=386   go build -trimpath -ldflags="${WIN_LDFLAGS}" -o dist/Stratum-Windows-x86.exe .
 
           # macOS Apple Silicon archive
           mkdir -p stage/mac-arm64
@@ -164,6 +165,7 @@ jobs:
           - **Linux (64-bit / 32-bit / ARM64):** **`Stratum-Linux-x64.tar.gz`**, **`Stratum-Linux-x86.tar.gz`**, **`Stratum-Linux-arm64.tar.gz`**
 
           ### Quick Notes
+          - **Runs quietly:** Stratum opens directly in your browser with no terminal window and automatically closes a few seconds after you close the browser tab.
           - **Windows SmartScreen:** Because Stratum is open-source and unsigned, Windows may show *"Windows protected your PC"* the first time — click **More info** → **Run anyway**. Allow access if Windows Defender Firewall prompts.
           - **Downloads folder:** Saved automatically to `Downloads\Stratum` on Windows (`~/Downloads/Stratum` on macOS/Linux).
           EOF

@@ -15,10 +15,10 @@ build-linux-386:
 	CGO_ENABLED=0 GOOS=linux GOARCH=386 go build -trimpath -ldflags="-s -w" -o ./bin/$(BINARY)-linux-386 .
 
 build-windows-amd64:
-	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ./bin/$(BINARY)-windows-amd64.exe .
+	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -H=windowsgui" -o ./bin/$(BINARY)-windows-amd64.exe .
 
 build-windows-386:
-	CGO_ENABLED=0 GOOS=windows GOARCH=386 go build -trimpath -ldflags="-s -w" -o ./bin/$(BINARY)-windows-386.exe .
+	CGO_ENABLED=0 GOOS=windows GOARCH=386 go build -trimpath -ldflags="-s -w -H=windowsgui" -o ./bin/$(BINARY)-windows-386.exe .
 
 build-darwin-amd64:
 	CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ./bin/$(BINARY)-darwin-amd64 .

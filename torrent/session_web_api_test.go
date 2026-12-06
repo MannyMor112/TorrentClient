@@ -179,3 +179,117 @@ func TestWebAPITorrentLifecycleAndSettings(t *testing.T) {
 	assert.Empty(t, ses.ListTorrents())
 	_ = filepath.Base(torrentFile)
 }
+
+func openTestStream(t *testing.T, client *http.Client, baseURL string) context.CancelFunc {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/api/v1/stream", nil)
+	require.NoError(t, err)
+
+	resp, err := client.Do(req)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	scanner := bufio.NewScanner(resp.Body)
+	var sawData bool
+	for scanner.Scan() {
+		if strings.HasPrefix(scanner.Text(), "data: ") {
+			sawData = true
+			break
+		}
+	}
+	require.True(t, sawData, "expected initial SSE state event")
+
+	return func() {
+		cancel()
+		_ = resp.Body.Close()
+	}
+}
+
+func TestWebIdleShutdownOnLastStreamClose(t *testing.T) {
+	cfg := newTestConfig(t)
+	cfg.RPCEnabled = true
+	cfg.RPCHost = "127.0.0.1"
+	cfg.RPCPort = freeLoopbackPort(t)
+	cfg.WebIdleShutdownGrace = 150 * time.Millisecond
+	shutdownC := make(chan struct{})
+	cfg.OnWebIdleShutdown = func() { close(shutdownC) }
+
+	ses, err := NewSession(cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, ses.Close()) })
+
+	client := &http.Client{}
+	t.Cleanup(client.CloseIdleConnections)
+	baseURL := "http://" + net.JoinHostPort(cfg.RPCHost, strconv.Itoa(cfg.RPCPort))
+
+	// Does not fire before any stream connects.
+	select {
+	case <-shutdownC:
+		t.Fatal("shutdown fired before any stream connected")
+	case <-time.After(250 * time.Millisecond):
+	}
+
+	close1 := openTestStream(t, client, baseURL)
+	close2 := openTestStream(t, client, baseURL)
+
+	// Closing one of two streams keeps session alive.
+	close1()
+	select {
+	case <-shutdownC:
+		t.Fatal("shutdown fired while second stream was still open")
+	case <-time.After(250 * time.Millisecond):
+	}
+
+	// Closing last stream starts grace period; reconnecting before expiry cancels shutdown.
+	close2()
+	time.Sleep(50 * time.Millisecond)
+	close3 := openTestStream(t, client, baseURL)
+
+	select {
+	case <-shutdownC:
+		t.Fatal("shutdown fired despite stream reconnect within grace window")
+	case <-time.After(250 * time.Millisecond):
+	}
+
+	// Closing final stream triggers shutdown after grace period elapses.
+	close3()
+	select {
+	case <-shutdownC:
+	case <-time.After(time.Second):
+		t.Fatal("expected idle shutdown after final stream closed")
+	}
+}
+
+func TestWebIdleShutdownExtendedByWake(t *testing.T) {
+	cfg := newTestConfig(t)
+	cfg.RPCEnabled = true
+	cfg.RPCHost = "127.0.0.1"
+	cfg.RPCPort = freeLoopbackPort(t)
+	cfg.WebIdleShutdownGrace = 120 * time.Millisecond
+	shutdownC := make(chan struct{})
+	cfg.OnWebIdleShutdown = func() { close(shutdownC) }
+
+	ses, err := NewSession(cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, ses.Close()) })
+
+	client := &http.Client{}
+	t.Cleanup(client.CloseIdleConnections)
+	baseURL := "http://" + net.JoinHostPort(cfg.RPCHost, strconv.Itoa(cfg.RPCPort))
+
+	close1 := openTestStream(t, client, baseURL)
+	close1()
+
+	time.Sleep(40 * time.Millisecond)
+	resp, err := client.Get(baseURL + "/api/v1/health?wake=1")
+	require.NoError(t, err)
+	_ = resp.Body.Close()
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+
+	select {
+	case <-shutdownC:
+		t.Fatal("shutdown should have been extended by wake=1")
+	case <-time.After(250 * time.Millisecond):
+	}
+}

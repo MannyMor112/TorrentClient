@@ -185,6 +185,15 @@ type webAPI struct {
 	histMu  sync.RWMutex
 	history []throughputSample
 	running bool
+
+	clientsMu       sync.Mutex
+	activeStreams   int
+	hadStreamClient bool
+	idleGrace       time.Duration
+	onIdleShutdown  func()
+	idleTimer       *time.Timer
+	idleStopped     bool
+	idleFired       bool
 }
 
 func newWebAPI(ses *Session) *webAPI {
@@ -193,14 +202,68 @@ func newWebAPI(ses *Session) *webAPI {
 		distFS = nil
 	}
 	w := &webAPI{
-		session: ses,
-		distFS:  distFS,
-		stopC:   make(chan struct{}),
-		doneC:   make(chan struct{}),
-		history: make([]throughputSample, 0, maxThroughputHistory),
+		session:        ses,
+		distFS:         distFS,
+		stopC:          make(chan struct{}),
+		doneC:          make(chan struct{}),
+		history:        make([]throughputSample, 0, maxThroughputHistory),
+		idleGrace:      ses.config.WebIdleShutdownGrace,
+		onIdleShutdown: ses.config.OnWebIdleShutdown,
 	}
 	w.recordThroughputSample()
 	return w
+}
+
+func (a *webAPI) onStreamOpen() {
+	a.clientsMu.Lock()
+	defer a.clientsMu.Unlock()
+	a.activeStreams++
+	a.hadStreamClient = true
+	if a.idleTimer != nil {
+		a.idleTimer.Stop()
+		a.idleTimer = nil
+	}
+}
+
+func (a *webAPI) onStreamClose() {
+	a.clientsMu.Lock()
+	defer a.clientsMu.Unlock()
+	if a.activeStreams > 0 {
+		a.activeStreams--
+	}
+	if a.activeStreams == 0 && a.hadStreamClient && !a.idleStopped && !a.idleFired && a.idleGrace > 0 && a.onIdleShutdown != nil {
+		if a.idleTimer != nil {
+			a.idleTimer.Stop()
+		}
+		a.idleTimer = time.AfterFunc(a.idleGrace, a.triggerIdleShutdown)
+	}
+}
+
+func (a *webAPI) onPageWake() {
+	a.clientsMu.Lock()
+	defer a.clientsMu.Unlock()
+	if a.idleTimer == nil || a.activeStreams > 0 || a.idleStopped || a.idleFired {
+		return
+	}
+	a.idleTimer.Stop()
+	grace := max(a.idleGrace, 10*time.Second)
+	a.idleTimer = time.AfterFunc(grace, a.triggerIdleShutdown)
+}
+
+func (a *webAPI) triggerIdleShutdown() {
+	a.clientsMu.Lock()
+	if a.idleStopped || a.idleFired || a.activeStreams > 0 {
+		a.clientsMu.Unlock()
+		return
+	}
+	a.idleFired = true
+	a.idleTimer = nil
+	cb := a.onIdleShutdown
+	a.clientsMu.Unlock()
+
+	if cb != nil {
+		cb()
+	}
 }
 
 func (a *webAPI) start() {
@@ -214,6 +277,14 @@ func (a *webAPI) start() {
 
 func (a *webAPI) stop() {
 	a.stopOnce.Do(func() {
+		a.clientsMu.Lock()
+		a.idleStopped = true
+		if a.idleTimer != nil {
+			a.idleTimer.Stop()
+			a.idleTimer = nil
+		}
+		a.clientsMu.Unlock()
+
 		close(a.stopC)
 		a.histMu.RLock()
 		running := a.running
@@ -307,6 +378,9 @@ func (a *webAPI) registerRoutes(mux *http.ServeMux, bridge http.Handler) {
 }
 
 func (a *webAPI) handleHealth(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("wake") == "1" {
+		a.onPageWake()
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
 		"app":     "stratum",
@@ -440,6 +514,9 @@ func (a *webAPI) handleState(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *webAPI) handleStream(w http.ResponseWriter, r *http.Request) {
+	a.onStreamOpen()
+	defer a.onStreamClose()
+
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
@@ -1022,6 +1099,9 @@ func (a *webAPI) serveSPA(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Cache-Control", cacheHeader)
 		http.ServeContent(w, r, name, info.ModTime(), bytes.NewReader(data))
+		if name == "index.html" {
+			a.onPageWake()
+		}
 		return true
 	}
 

@@ -207,6 +207,14 @@ type Config struct {
 	// Replace default storage provider
 	CustomStorage storage.Provider `yaml:"-"`
 
+	// WebIdleShutdownGrace, when > 0, invokes OnWebIdleShutdown after all
+	// connected Web UI SSE streams disconnect and remain disconnected for this
+	// duration. It only arms after at least one Web UI SSE stream connects.
+	WebIdleShutdownGrace time.Duration `yaml:"-"`
+	// OnWebIdleShutdown is invoked once when WebIdleShutdownGrace elapses with
+	// zero active Web UI SSE streams.
+	OnWebIdleShutdown func() `yaml:"-"`
+
 	// Enable debugging
 	Debug bool `yaml:"debug"`
 }

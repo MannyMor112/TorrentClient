@@ -86,10 +86,18 @@ export function useSessionStream() {
 
     connect();
 
-    return () => {
-      active = false;
+    const closeStreamOnExit = () => {
       esRef.current?.close();
       esRef.current = null;
+    };
+    window.addEventListener('pagehide', closeStreamOnExit);
+    window.addEventListener('beforeunload', closeStreamOnExit);
+
+    return () => {
+      active = false;
+      window.removeEventListener('pagehide', closeStreamOnExit);
+      window.removeEventListener('beforeunload', closeStreamOnExit);
+      closeStreamOnExit();
     };
   }, []);
 
